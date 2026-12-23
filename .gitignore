@@ -1,0 +1,8 @@
+# results of build.ps1 / package.ps1
+/Vivado-Claude.exe
+/vivado-skin.jar
+/installed.txt
+/dist/
+# private test tools
+/dev/
+/zh_CN.txt
