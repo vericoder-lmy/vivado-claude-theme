@@ -40,8 +40,8 @@ foreach ($d in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolder
 }
 
 # 可选: 布局布线用更多线程（写在你自己的 Vivado_init.tcl 里，带标记，卸载时删除）
-if ($Speed -eq 'ask') { $Speed = if ($Quiet) { '0' } elseif ((Read-Host '布局布线多线程: Windows 版默认只用 2 个线程，要改成 8 个吗？(Y/n)') -match '^[nN]') { '0' } else { '8' } }
-if ($Speed -ne '0') { & "$PSScriptRoot\speed.ps1" -Threads ([int]$Speed) }
+if ($Speed -eq 'ask' -and -not $Quiet) { $Speed = if ((Read-Host '布局布线线程数: Vivado 默认 2 个，要改成 8 个吗？作者实测几乎没有区别，直接回车 = 不改 (y/N)') -match '^[yY]') { '8' } else { '0' } }
+if ($Speed -ne 'ask') { & "$PSScriptRoot\speed.ps1" -Threads ([int]$Speed) }  # 0 = 不改；以前写入过的会删掉
 
 [IO.File]::WriteAllText("$to\installed.txt", ((@("安装时间 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", "文件夹 $to") + ($files | ForEach-Object { "快捷方式 $_" }) + "日志 %LOCALAPPDATA%\vivado-skin") -join "`r`n"), (New-Object Text.UTF8Encoding $true))
 Write-Host ''; Write-Host "安装完成。桌面上的「$name」就是带主题的 Vivado；原来的 Vivado 图标不受影响。"

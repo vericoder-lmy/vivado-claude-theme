@@ -31,7 +31,7 @@ A dark / light theme and an animated start screen for the Vivado 2022.1 GUI on W
 
 原来的 Vivado 图标不受影响，打开仍是原版外观。
 
-安装时会问要不要把布局布线从默认的 2 个线程改成 8 个。这是 Vivado 自己的参数 `general.maxThreads`，写在你的 `Vivado_init.tcl` 里，带标记，卸载时会删除；不想要就选 `n`。
+安装时会问要不要把布局布线从默认的 2 个线程改成 8 个，**直接回车就是不改**。作者用 xc7z020、约 8.7 万个单元的工程实测，布局加布线 2 线程 261 秒、8 线程 257 秒，几乎没有区别；更大的设计可以自己试。选 `y` 时只在你的 `Vivado_init.tcl` 里加一段带标记的 `general.maxThreads` 设置，卸载时会删除。
 
 ## 卸载
 
