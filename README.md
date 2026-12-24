@@ -57,7 +57,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Vivado D:\Xilinx\Vivado\2022
 
 - 只在 Vivado 2022.1 + Windows 11 上测试过
 - 直接双击 `.xpr` 打开的是原版外观，请把工程拖到新图标上
-- 硬件管理器（ILA）和部分 IP 的参数窗口还没有逐个检查配色，发现问题欢迎提 Issue 并附截图
+- 常用窗口、报告和向导都逐个看过配色；IP 种类太多，参数窗口只看了 ZYNQ PS、Clocking Wizard、FIFO Generator、ILA。接上板子抓数据时的 ILA 界面也还没看过。发现问题欢迎提 Issue 并附截图
 - 启动器没有数字签名，Windows 可能提示"未知发布者"；不放心可以自己编译
 
 ## English

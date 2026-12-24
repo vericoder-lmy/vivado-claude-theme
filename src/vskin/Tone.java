@@ -7,7 +7,8 @@ import java.util.*;
 public final class Tone {
     public static final int INV = 0, KEEP = 1; // + 2 for pictures: their middle blue is a filled area or an icon, not a link
     public static final int WAVE = 4;          // + 4 in the waveform window: the usual green of the signals -> accent (red X, blue Z and colours chosen by the user stay)
-    final String id, name; final boolean dark; final double[] bg, fg, accent, link, icon; final long[][] cache = new long[8][1 << 15];
+    public static final int AREA = 8;          // + 8 for large pictures and gradients (block diagram and pin table of the ZYNQ window): bright coloured boxes carry dark text, so they are areas; green -> accent
+    final String id, name; final boolean dark; final double[] bg, fg, accent, link, icon; final long[][] cache = new long[16][];
 
     Tone(String id, String name, boolean dark, int bg, int fg, int accent, int link, int icon) { this.id = id; this.name = name; this.dark = dark; this.bg = lab(bg); this.fg = lab(fg); this.accent = lab(accent); this.link = lab(link); this.icon = lab(icon); }
 
@@ -23,12 +24,15 @@ public final class Tone {
     static double mix(double a, double b, double k) { return a + (b - a) * k; }
 
     public int map(int argb, int mode) {
-        int rgb = argb & 0xffffff, h = (rgb * 0x9E3779B1) >>> 17; long e = cache[mode][h]; if ((int) (e >>> 32) == (rgb | 0x1000000)) return argb & 0xff000000 | (int) e & 0xffffff;
-        int r = calc(rgb, mode) & 0xffffff; cache[mode][h] = (long) (rgb | 0x1000000) << 32 | r; return argb & 0xff000000 | r;
+        int rgb = argb & 0xffffff, h = (rgb * 0x9E3779B1) >>> 17; long[] m = cache[mode]; if (m == null) cache[mode] = m = new long[1 << 15]; long e = m[h]; if ((int) (e >>> 32) == (rgb | 0x1000000)) return argb & 0xff000000 | (int) e & 0xffffff;
+        int r = calc(rgb, mode) & 0xffffff; m[h] = (long) (rgb | 0x1000000) << 32 | r; return argb & 0xff000000 | r;
     }
 
     /** single colours with a meaning of their own: frame of the active window */
     static final int FOCUS = 0x4A7CCE;
+
+    /** blue of a chart (ignored clock pairs): stays blue in the light theme, otherwise it looks like the red of the unsafe ones */
+    static final int CHART_BLUE = 0x149BFF;
 
     /** the coloured panels of the start page: green (Quick Start) -> accent, light blue (Tasks, Learning Center) -> quiet card */
     public static final int GREEN = 0x4D807F, SKY = 0x9CC9DF;
@@ -41,11 +45,14 @@ public final class Tone {
     }
 
     int calc(int rgb, int mode) {
-        if ((rgb == GREEN || rgb == SKY) && mode == INV) { double[] p = panel(rgb); return rgb(p[0], p[1], p[2]); }
-        if (rgb == FOCUS && mode == INV) return rgb(accent[0], accent[1], accent[2]);
+        if ((rgb == GREEN || rgb == SKY) && (mode & ~AREA) == INV) { double[] p = panel(rgb); return rgb(p[0], p[1], p[2]); }
+        if (rgb == FOCUS && (mode & ~AREA) == INV) return rgb(accent[0], accent[1], accent[2]);
+        if (rgb == CHART_BLUE && mode == INV && !dark) return 0x5B8FBF;
         if ((mode & WAVE) != 0 && (rgb & 0xff00ff) == 0 && rgb != 0) { double k = .10 + .90 * (rgb >> 8) / 255; int o = rgb(accent[0], accent[1], accent[2]); return (int) ((o >> 16 & 255) * k) << 16 | (int) ((o >> 8 & 255) * k) << 8 | (int) ((o & 255) * k); }
         double[] c = lab(rgb); double L = c[0], C = Math.hypot(c[1], c[2]), hue = Math.toDegrees(Math.atan2(c[2], c[1])), a, b, l;
         double strong = ss(.07, .14, C), blue = (1 - ss(28, 48, Math.abs(((hue + 98 + 540) % 360) - 180))) * ss(.012, .035, C); // hue of the original blue is about -98
+        double pale = (mode & 3) == INV ? ss(.78, .85, L) * (1 - ss(.132, .152, C)) : 0; strong *= 1 - pale; // pale coloured areas (hint bars, marked fields) are backgrounds, not signal colours
+        double fillA = (mode & AREA) != 0 ? ss(.68, .78, L) : 0, clay = (mode & AREA) != 0 ? ss(.03, .08, C) * (1 - ss(28, 42, Math.abs(hue - 130))) : 0; strong *= 1 - fillA;
         double pic = (mode & 2) != 0 ? ss(.10, .14, C) : 0; double[] link = {mix(this.link[0], accent[0], pic), mix(this.link[1], accent[1], pic), mix(this.link[2], accent[2], pic)};
         double calm = C > .15 ? (.15 + (C - .15) * .25) / C : L > .9 ? .6 : 1; // no glaring colours
         if ((mode & 1) == KEEP) {
@@ -53,8 +60,10 @@ public final class Tone {
             return rgb(l, c[1] + d[1] * t * (1 - L), c[2] + d[2] * t * (1 - L));
         }
         double n = mix(fg[0], bg[0], dark ? Math.pow(L, 1.22) : L); // neutral ramp
-        double s = dark ? Math.max(.66, Math.min(.84, L)) : Math.max(.36, Math.min(.68, L)); l = mix(n, s, strong);
-        double tint = 1 - ss(.01, .05, C); a = c[1] * .92 * calm + mix(fg[1], bg[1], L) * tint; b = c[2] * .92 * calm + mix(fg[2], bg[2], L) * tint;
+        double s = dark ? Math.max(.66, Math.min(.84, L)) : Math.max(.36, Math.min(.68, L)); l = mix(n, s, strong) + (dark && (mode & AREA) == 0 ? .09 * pale * ss(.06, .11, C) : 0);
+        double cool = (1 - ss(.025, .045, C)) * (1 - ss(60, 85, Math.abs((hue + 140 + 540) % 360 - 180))); // bluish greys (cards, lines) -> the warm greys of the theme
+        double tint = Math.max(cool, 1 - ss(.01, .05, C)), own = .92 * calm * (1 - cool); a = c[1] * own + mix(fg[1], bg[1], L) * tint; b = c[2] * own + mix(fg[2], bg[2], L) * tint;
+        if (clay > 0) { double k = Math.min(1, C / .15) * (1 - (dark ? .4 : .62) * fillA); a = mix(a, accent[1] * k, clay); b = mix(b, accent[2] * k * (1 + .35 * fillA), clay); }
         if (blue > 0) {
             double fill = ss(.76, .86, L), navy = (1 - ss(.40, .52, L)) * (1 - fill), lk = 1 - fill - navy; double fc = Math.min(1.15, C / .16 * (dark ? 1.15 : 1.1));
             double ba = accent[1] * fc * fill + icon[1] * navy + link[1] * lk, bb = accent[2] * fc * fill + icon[2] * navy + link[2] * lk;
